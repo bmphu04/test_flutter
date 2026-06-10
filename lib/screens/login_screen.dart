@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import '../services/auth_service.dart';
 import '../models/login_request.dart';
 import 'register_screen.dart';
+import 'welcome_screen.dart';
 
 class LoginScreen extends StatefulWidget {
   const LoginScreen({super.key});
@@ -49,12 +50,21 @@ class _LoginScreenState extends State<LoginScreen> {
     final request = LoginRequest(email: email, password: password);
     final response = await _authService.login(request);
     final status = _authService.getStatusFromCode(response.statusCode ?? 0);
-    final message = _authService.getErrorMessage(status, response.message);
 
     if (!mounted) return;
 
+    if (response.success) {
+      Navigator.of(context).pushReplacement(
+        MaterialPageRoute(
+          builder: (context) => WelcomeScreen(userEmail: email),
+        ),
+      );
+      return;
+    }
+
+    final message = _authService.getErrorMessage(status, response.message);
     ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(content: Text(message)),
+      SnackBar(content: Text(message), backgroundColor: Colors.red.shade700),
     );
 
     if (mounted) {
