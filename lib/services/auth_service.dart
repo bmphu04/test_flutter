@@ -4,6 +4,8 @@ import '../models/login_request.dart';
 import '../models/login_response.dart';
 import '../models/register_request.dart';
 import '../models/register_response.dart';
+import '../models/logout_response.dart';
+import '../models/resend_verify_response.dart';
 import '../utils/api_constants.dart';
 
 enum AuthStatus {
@@ -80,6 +82,78 @@ class AuthService {
     } catch (e) {
       return RegisterResponse.error(
         'Không thể kết nối đến server. Vui lòng kiểm tra kết nối mạng.',
+        0,
+      );
+    }
+  }
+
+  Future<LogoutResponse> logout({
+    required String accessToken,
+    required String refreshToken,
+  }) async {
+    try {
+      final response = await http
+          .post(
+            Uri.parse('${ApiConstants.baseUrl}${ApiConstants.logoutEndpoint}'),
+            headers: {
+              'Content-Type': 'application/json',
+              'Authorization': 'Bearer $accessToken',
+            },
+            body: jsonEncode({'refresh_token': refreshToken}),
+          )
+          .timeout(_timeout);
+
+      final Map<String, dynamic> data = response.body.isNotEmpty
+          ? jsonDecode(response.body) as Map<String, dynamic>
+          : {};
+
+      if (response.statusCode >= 400) {
+        return LogoutResponse.error(
+          _extractErrorMessage(data),
+          response.statusCode,
+        );
+      }
+
+      return LogoutResponse.fromJson(data, response.statusCode);
+    } on http.ClientException catch (e) {
+      return LogoutResponse.error('Lỗi kết nối: ${e.message}', 0);
+    } catch (e) {
+      return LogoutResponse.error(
+        'Không thể kết nối đến server. Vui lòng kiểm tra server đang chạy tại ${ApiConstants.baseUrl}',
+        0,
+      );
+    }
+  }
+
+  Future<ResendVerifyResponse> resendVerificationEmail(String email) async {
+    try {
+      final response = await http
+          .post(
+            Uri.parse(
+              '${ApiConstants.baseUrl}${ApiConstants.resendVerifyEndpoint}',
+            ),
+            headers: {'Content-Type': 'application/json'},
+            body: jsonEncode({'email': email}),
+          )
+          .timeout(_timeout);
+
+      final Map<String, dynamic> data = response.body.isNotEmpty
+          ? jsonDecode(response.body) as Map<String, dynamic>
+          : {};
+
+      if (response.statusCode >= 400) {
+        return ResendVerifyResponse.error(
+          _extractErrorMessage(data),
+          response.statusCode,
+        );
+      }
+
+      return ResendVerifyResponse.fromJson(data, response.statusCode);
+    } on http.ClientException catch (e) {
+      return ResendVerifyResponse.error('Lỗi kết nối: ${e.message}', 0);
+    } catch (e) {
+      return ResendVerifyResponse.error(
+        'Không thể kết nối đến server.',
         0,
       );
     }

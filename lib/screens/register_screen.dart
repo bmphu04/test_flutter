@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import '../models/register_request.dart';
 import '../services/auth_service.dart';
+import 'login_screen.dart';
 
 class RegisterScreen extends StatefulWidget {
   const RegisterScreen({super.key});
@@ -120,42 +121,24 @@ class _RegisterScreenState extends State<RegisterScreen> {
     );
     final response = await _authService.register(request);
     final status = _authService.getStatusFromCode(response.statusCode ?? 0);
-    final message = response.success
-        ? (response.message ?? 'Đăng ký thành công! Kiểm tra email để xác nhận.')
-        : _authService.getErrorMessage(status, response.message);
-
     if (!mounted) return;
 
-    if (response.success && response.verifyUrl != null) {
-      await showDialog<void>(
-        context: context,
-        builder: (context) => AlertDialog(
-          title: const Text('Đăng ký thành công'),
-          content: SelectableText(
-            response.emailSent
-                ? '${response.message ?? ''}\n\nNếu chưa thấy email, kiểm tra Spam/Promotions.\n\nHoặc mở link xác nhận:\n${response.verifyUrl}'
-                : '${response.message ?? ''}\n\nMở link xác nhận:\n${response.verifyUrl}',
-          ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.of(context).pop(),
-              child: const Text('OK'),
-            ),
-          ],
+    if (response.success) {
+      final successMessage =
+          response.message ?? 'Đăng ký thành công! Tài khoản đã được xác thực.';
+      Navigator.of(context).pushAndRemoveUntil(
+        MaterialPageRoute(
+          builder: (_) => LoginScreen(successMessage: successMessage),
         ),
+        (_) => false,
       );
-      if (!mounted) return;
-      Navigator.of(context).pop();
       return;
     }
 
-    _showMessage(message, isError: !response.success);
+    final message = _authService.getErrorMessage(status, response.message);
 
-    if (response.success) {
-      Navigator.of(context).pop();
-    } else {
-      setState(() => _isLoading = false);
-    }
+    _showMessage(message, isError: true);
+    setState(() => _isLoading = false);
   }
 
   @override

@@ -11,7 +11,7 @@ import { RegisterReqBody, UpdateMeReqBody } from '~/models/request/user.requests
 import { findUserById } from '~/utils/findUserById'
 import nodemailer from 'nodemailer'
 import { getRedirectPathByRole } from '~/utils/auth.utils'
-import { sendVerificationEmail } from '~/utils/mailer'
+import { sendRegistrationSuccessEmail } from '~/utils/mailer'
 import { sendForgotPasswordEmail } from '~/utils/verify-forgotpassword-mailer'
 import { ErrorWithStatus } from '~/models/Errors'
 import { getCitizenIDByUserId, getUserInforByCitizenID } from '~/utils/takeCitizenIDByID'
@@ -149,10 +149,6 @@ class userService {
   //!-------------------------------------------------------------------------------------------
   async register(payload: RegisterReqBody) {
     const user_id = new ObjectId()
-    const email_verify_token = await this.signEmailVerifyToken({
-      user_id: user_id.toString(),
-      verify: UserVerifyStatus.Unverified
-    })
     if (payload.medical_conditions && !payload.MedicalHistory) {
       throw new ErrorWithStatus({
         message: USERS_MESSAGES.MEDICAL_HISTORY_REQUIRED,
@@ -163,7 +159,8 @@ class userService {
       new User({
         ...payload,
         _id: user_id,
-        email_verify_token,
+        email_verify_token: '',
+        verify: UserVerifyStatus.Verified,
         username: `user${user_id.toString()}`,
         //!SECTION trong payload mình có password
         //nhưng trong database mình có hash password
@@ -178,26 +175,20 @@ class userService {
       })
     )
 
-    // Gửi email xác thực token cho user sau khi đăng ký thành công
-    //!-------------------------------------------------
-
     let emailSent = false
-    let verifyUrl = `http://localhost:4000/members/verify-email?email_verify_token=${email_verify_token}`
 
     try {
-      verifyUrl = await sendVerificationEmail(payload.email, payload.name, email_verify_token)
+      await sendRegistrationSuccessEmail(payload.email, payload.name)
       emailSent = true
-      console.log('Email Verify:', verifyUrl)
     } catch (error) {
-      console.warn('Verification email failed (registration still saved):', error)
+      console.warn('Registration email failed (account still created):', error)
     }
 
     return {
       message: emailSent
-        ? 'Register Successfully. Please check your inbox and spam folder for the verification email.'
-        : 'Register Successfully. Email could not be sent — use the verification link below.',
-      emailSent,
-      verifyUrl: process.argv.includes('development') ? verifyUrl : undefined
+        ? 'Đăng ký thành công. Tài khoản đã được xác thực — vui lòng đăng nhập.'
+        : 'Đăng ký thành công. Tài khoản đã được xác thực — bạn có thể đăng nhập ngay.',
+      emailSent
     }
   }
   //!------------------------------------------------------------------------------------------

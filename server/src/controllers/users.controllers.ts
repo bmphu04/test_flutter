@@ -21,6 +21,7 @@ import { getRedirectPathByRole } from '~/utils/auth.utils'
 import DatabaseService from '~/services/database.services'
 import HTTP_STATUS from '~/constants/httpStatus'
 import { sendVerificationEmail } from '~/utils/mailer'
+import { getFrontendLoginUrl } from '~/utils/frontend.utils'
 
 //!------------------------------------------------------------------------------------------------|
 export const loginController = async (req: Request<ParamsDictionary, any, LoginReqBody>, res: Response) => {
@@ -77,17 +78,12 @@ export const emailVerifyController = async (req: Request<ParamsDictionary, any, 
   //? NẾU CÓ USER ĐÓ THÌ MÌNH SẼ KIỂM TRA XEM USER ĐÓ ĐÃ LƯU EMAIL_VERIFY_TOKEN ĐÓ CHƯA
   //* nếu mà tìm được rồi thì nó sẽ rỗng
   if (user.email_verify_token === '') {
-    // Nếu đã verify rồi thì redirect về trang chủ kèm thông báo
-    return res.redirect('http://localhost:3000/login')
+    return res.redirect(getFrontendLoginUrl({ verified: 'already' }))
   }
 
-  // Nếu xuống được đây nghĩa là user này là có nhưng chưa verify
-  //? verify email là : tìm user đó và update lại email_verify_token thành rỗng
-  //? và verify thành true | 1
   await UserServicess.verifyEmail(user_id)
 
-  // Sau khi verify thành công thì redirect về trang chủ kèm thông báo
-  return res.redirect('http://localhost:3000/login')
+  return res.redirect(getFrontendLoginUrl({ verified: '1' }))
 }
 
 //!--------------------------------------------------------------------------------------------------------------------------|

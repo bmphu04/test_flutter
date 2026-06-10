@@ -1,10 +1,14 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import '../services/auth_service.dart';
 import '../models/login_request.dart';
 import 'register_screen.dart';
+import 'welcome_screen.dart';
 
 class LoginScreen extends StatefulWidget {
-  const LoginScreen({super.key});
+  final String? successMessage;
+
+  const LoginScreen({super.key, this.successMessage});
 
   @override
   State<LoginScreen> createState() => _LoginScreenState();
@@ -22,6 +26,49 @@ class _LoginScreenState extends State<LoginScreen> {
     super.initState();
     _emailController = TextEditingController(text: 'student@example.com');
     _passwordController = TextEditingController(text: 'Password@123');
+    _showStartupMessagesIfNeeded();
+  }
+
+  void _showStartupMessagesIfNeeded() {
+    final registrationMessage = widget.successMessage;
+    if (registrationMessage != null && registrationMessage.isNotEmpty) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!mounted) return;
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(registrationMessage),
+            backgroundColor: Colors.green.shade700,
+            behavior: SnackBarBehavior.floating,
+            duration: const Duration(seconds: 5),
+          ),
+        );
+      });
+      return;
+    }
+
+    _showEmailVerifiedMessageIfNeeded();
+  }
+
+  void _showEmailVerifiedMessageIfNeeded() {
+    if (!kIsWeb) return;
+
+    final verified = Uri.base.queryParameters['verified'];
+    if (verified != '1' && verified != 'already') return;
+
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            verified == '1'
+                ? 'Xác nhận email thành công! Bạn có thể đăng nhập.'
+                : 'Email đã được xác nhận trước đó. Vui lòng đăng nhập.',
+          ),
+          backgroundColor: Colors.green.shade700,
+          behavior: SnackBarBehavior.floating,
+        ),
+      );
+    });
   }
 
   @override
@@ -49,12 +96,30 @@ class _LoginScreenState extends State<LoginScreen> {
     final request = LoginRequest(email: email, password: password);
     final response = await _authService.login(request);
     final status = _authService.getStatusFromCode(response.statusCode ?? 0);
-    final message = _authService.getErrorMessage(status, response.message);
 
     if (!mounted) return;
 
+    if (response.success &&
+        response.accessToken != null &&
+        response.refreshToken != null) {
+      Navigator.of(context).pushReplacement(
+        MaterialPageRoute(
+          builder: (context) => WelcomeScreen(
+            userEmail: email,
+            accessToken: response.accessToken!,
+            refreshToken: response.refreshToken!,
+          ),
+        ),
+      );
+      return;
+    }
+
+    final message = _authService.getErrorMessage(status, response.message);
     ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(content: Text(message)),
+      SnackBar(
+        content: Text(message),
+        backgroundColor: Colors.red.shade700,
+      ),
     );
 
     if (mounted) {
