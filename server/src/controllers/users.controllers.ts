@@ -123,11 +123,24 @@ export const resendEmailVerifyController = async (req: Request, res: Response) =
   const email_verify_token = await UserServicess.resendEmailVerify(user._id.toString())
 
   // Gửi lại email xác thực cho user
-  await sendVerificationEmail(user.email, user.name, email_verify_token)
+  let verifyUrl: string | undefined
+  try {
+    verifyUrl = await sendVerificationEmail(user.email, user.name, email_verify_token)
+    console.log('Resent Email Verify:', verifyUrl)
+  } catch (error) {
+    console.warn('Resend verification email failed:', error)
+    return res.status(HTTP_STATUS.INTERNAL_SERVER_ERROR).json({
+      message: 'Could not send verification email. Check SMTP settings.',
+      verifyUrl: process.argv.includes('development')
+        ? `http://localhost:4000/members/verify-email?email_verify_token=${email_verify_token}`
+        : undefined
+    })
+  }
 
   // Trả về thông báo gửi thành công
   return res.json({
-    message: USERS_MESSAGES.RESEND_EMAIL_VERIFY_TOKEN_SUCCESS
+    message: USERS_MESSAGES.RESEND_EMAIL_VERIFY_TOKEN_SUCCESS,
+    verifyUrl: process.argv.includes('development') ? verifyUrl : undefined
   })
 }
 

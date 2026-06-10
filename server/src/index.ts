@@ -2,7 +2,6 @@
 import cors from 'cors'
 import { config } from 'dotenv'
 import express from 'express'
-import fs from 'fs'
 import { defaultErrorHandler } from './middlewares/error.middlewares'
 import authRouter from './routes/auth.routers'
 import usersRouters from './routes/members.routers'
@@ -15,40 +14,64 @@ import facilityRouter from './routes/facility.routers'
 import bloodRequestRouter from './routes/bloodRequest.routers'
 import donationRouter from './routes/donation.routers'
 import donationRegistrationRouter from './routes/donationRegistration.routers'
+import { ensureDemoUser } from './seed/ensureDemoUser'
 // import mediasRouter from './routes/medias.routes'
 // import staticRouter from './routes/static.routes'
 
 config()
 
 const app = express()
-const port = process.env.PORT || 4000
-app.use(express.json()) // middleware để parse json
-//  CORS phải đặt TRƯỚC tất cả các route để tránh lỗi không gọi được API từ frontend
+const port = Number(process.env.PORT) || 4000
+const isDevelopment = process.argv.includes('development')
+
+app.use(express.json())
 app.use(
   cors({
-    origin: ['http://localhost:3000', 'http://localhost:3001', 'http://10.0.2.2:4000' , 'http://localhost:4000'], // Support multiple frontend ports
-    credentials: true // Nếu dùng cookie/session
+    origin: isDevelopment ? true : ['http://localhost:3000', 'http://localhost:3001'],
+    credentials: true
   })
 )
-DatabaseServices.connect()
 
-app.use('/members', usersRouters) // route handler đăng kí đăng xuất
+app.use('/members', usersRouters)
 app.use('/users', usersRouters2)
 app.use('/admins', adminRouters)
-
 app.use('/auth', authRouter)
-app.use('/inventory', bloodRouters) // route handler kho máu
-console.log('DB_USERS_COLLECTION:', process.env.DB_USERS_COLLECTION)
-
+app.use('/inventory', bloodRouters)
 app.use('/facility', facilityRouter)
-app.use('/alerts', alertsRouter) // route handler cho các thông báo khẩn cấp
-app.use('/bloodRequests', bloodRequestRouter) // route handler cho các yêu cầu máu
+app.use('/alerts', alertsRouter)
+app.use('/bloodRequests', bloodRequestRouter)
 app.use('/donation', donationRouter)
-app.use('/donation', donationRouter) // route handler cho các lịch hiến máu
-app.use('/donationRegistration', donationRegistrationRouter) // route handler cho các đăng ký hiến máu
+app.use('/donationRegistration', donationRegistrationRouter)
 app.use(defaultErrorHandler)
-// route handler cho các thành viên chính
 
-app.listen(port, () => {
-  console.log(`Project  này đang chạy trên post ${port}`)
-})
+async function bootstrap() {
+  try {
+    await DatabaseServices.connect()
+    console.log('DB_USERS_COLLECTION:', process.env.DB_USERS_COLLECTION)
+
+    if (isDevelopment) {
+      await ensureDemoUser()
+    }
+
+    const server = app.listen(port, '0.0.0.0', () => {
+      console.log(`Server đang chạy tại http://localhost:${port}`)
+      console.log(`Android emulator: http://10.0.2.2:${port}`)
+    })
+
+    server.on('error', (error: NodeJS.ErrnoException) => {
+      if (error.code === 'EADDRINUSE') {
+        console.error(
+          `Port ${port} đang được dùng. Tắt process cũ: Stop-Process -Id (Get-NetTCPConnection -LocalPort ${port}).OwningProcess -Force`
+        )
+      } else {
+        console.error('Server error:', error)
+      }
+      process.exit(1)
+    })
+  } catch (error) {
+    console.error('Không thể khởi động server:', error)
+    process.exit(1)
+  }
+}
+
+bootstrap()
