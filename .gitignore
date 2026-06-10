@@ -50,6 +50,12 @@ build/
 # Test coverage
 coverage/
 
+# Node.js / Server
+/server/node_modules/
+/server/logs/
+/server/dist/
+/server/.env
+
 # VS Code
 .vscode/
 
