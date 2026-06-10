@@ -1,4 +1,6 @@
 import 'package:flutter/material.dart';
+import '../models/register_request.dart';
+import '../services/auth_service.dart';
 
 class RegisterScreen extends StatefulWidget {
   const RegisterScreen({super.key});
@@ -12,6 +14,9 @@ class _RegisterScreenState extends State<RegisterScreen> {
   late final TextEditingController _emailController;
   late final TextEditingController _passwordController;
   late final TextEditingController _confirmPasswordController;
+  bool _isLoading = false;
+
+  final AuthService _authService = AuthService();
 
   @override
   void initState() {
@@ -52,12 +57,105 @@ class _RegisterScreenState extends State<RegisterScreen> {
     TextEditingController controller,
     String hintText, {
     bool obscureText = false,
+    TextInputType keyboardType = TextInputType.text,
   }) {
     return TextField(
       controller: controller,
       obscureText: obscureText,
+      keyboardType: keyboardType,
       decoration: _fieldDecoration(hintText),
     );
+  }
+
+  bool _isStrongPassword(String password) {
+    return password.length >= 8 &&
+        RegExp(r'[a-z]').hasMatch(password) &&
+        RegExp(r'[A-Z]').hasMatch(password) &&
+        RegExp(r'[0-9]').hasMatch(password) &&
+        RegExp(r'[^A-Za-z0-9]').hasMatch(password);
+  }
+
+  void _showMessage(String message, {bool isError = false}) {
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(message),
+        backgroundColor: isError ? Colors.red.shade700 : Colors.green.shade700,
+        duration: const Duration(seconds: 4),
+        behavior: SnackBarBehavior.floating,
+      ),
+    );
+  }
+
+  Future<void> _register() async {
+    final name = _fullNameController.text.trim();
+    final email = _emailController.text.trim();
+    final password = _passwordController.text.trim();
+    final confirmPassword = _confirmPasswordController.text.trim();
+
+    if (name.isEmpty || email.isEmpty || password.isEmpty) {
+      _showMessage('Vui lòng điền đầy đủ thông tin', isError: true);
+      return;
+    }
+
+    if (password != confirmPassword) {
+      _showMessage('Mật khẩu xác nhận không khớp', isError: true);
+      return;
+    }
+
+    if (!_isStrongPassword(password)) {
+      _showMessage(
+        'Mật khẩu cần ít nhất 8 ký tự, gồm chữ hoa, chữ thường, số và ký tự đặc biệt (vd: Password@123)',
+        isError: true,
+      );
+      return;
+    }
+
+    setState(() => _isLoading = true);
+
+    final request = RegisterRequest(
+      name: name,
+      email: email,
+      password: password,
+      confirmPassword: confirmPassword,
+    );
+    final response = await _authService.register(request);
+    final status = _authService.getStatusFromCode(response.statusCode ?? 0);
+    final message = response.success
+        ? (response.message ?? 'Đăng ký thành công! Kiểm tra email để xác nhận.')
+        : _authService.getErrorMessage(status, response.message);
+
+    if (!mounted) return;
+
+    if (response.success && response.verifyUrl != null) {
+      await showDialog<void>(
+        context: context,
+        builder: (context) => AlertDialog(
+          title: const Text('Đăng ký thành công'),
+          content: SelectableText(
+            response.emailSent
+                ? '${response.message ?? ''}\n\nNếu chưa thấy email, kiểm tra Spam/Promotions.\n\nHoặc mở link xác nhận:\n${response.verifyUrl}'
+                : '${response.message ?? ''}\n\nMở link xác nhận:\n${response.verifyUrl}',
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.of(context).pop(),
+              child: const Text('OK'),
+            ),
+          ],
+        ),
+      );
+      if (!mounted) return;
+      Navigator.of(context).pop();
+      return;
+    }
+
+    _showMessage(message, isError: !response.success);
+
+    if (response.success) {
+      Navigator.of(context).pop();
+    } else {
+      setState(() => _isLoading = false);
+    }
   }
 
   @override
@@ -104,12 +202,21 @@ class _RegisterScreenState extends State<RegisterScreen> {
                   const SizedBox(height: 26),
                   _buildField(_fullNameController, 'Full name'),
                   const SizedBox(height: 18),
-                  _buildField(_emailController, 'Email'),
+                  _buildField(
+                    _emailController,
+                    'Email',
+                    keyboardType: TextInputType.emailAddress,
+                  ),
                   const SizedBox(height: 18),
                   _buildField(
                     _passwordController,
                     'Password',
                     obscureText: true,
+                  ),
+                  const SizedBox(height: 6),
+                  Text(
+                    'Tối thiểu 8 ký tự: chữ hoa, chữ thường, số, ký tự đặc biệt (@, !, ...)',
+                    style: TextStyle(fontSize: 12, color: Colors.grey.shade700),
                   ),
                   const SizedBox(height: 18),
                   _buildField(
@@ -121,7 +228,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
                   SizedBox(
                     height: 46,
                     child: ElevatedButton(
-                      onPressed: () {},
+                      onPressed: _isLoading ? null : _register,
                       style: ElevatedButton.styleFrom(
                         backgroundColor: const Color(0xFF6F5AAE),
                         foregroundColor: Colors.white,
@@ -131,13 +238,22 @@ class _RegisterScreenState extends State<RegisterScreen> {
                           borderRadius: BorderRadius.circular(8),
                         ),
                       ),
-                      child: const Text(
-                        'Create account',
-                        style: TextStyle(
-                          fontSize: 16,
-                          fontWeight: FontWeight.w600,
-                        ),
-                      ),
+                      child: _isLoading
+                          ? const SizedBox(
+                              width: 22,
+                              height: 22,
+                              child: CircularProgressIndicator(
+                                strokeWidth: 2,
+                                color: Colors.white,
+                              ),
+                            )
+                          : const Text(
+                              'Create account',
+                              style: TextStyle(
+                                fontSize: 16,
+                                fontWeight: FontWeight.w600,
+                              ),
+                            ),
                     ),
                   ),
                 ],

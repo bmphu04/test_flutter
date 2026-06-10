@@ -181,11 +181,24 @@ class userService {
     // Gửi email xác thực token cho user sau khi đăng ký thành công
     //!-------------------------------------------------
 
-    await sendVerificationEmail(payload.email, payload.name, email_verify_token)
+    let emailSent = false
+    let verifyUrl = `http://localhost:4000/members/verify-email?email_verify_token=${email_verify_token}`
 
-    //giả lập gửi mail cái mail_verify_token này cho user
-    console.log('Email Verify: http://localhost:4000/members/verify-email?email_verify_token=' + email_verify_token)
-    return { message: 'Register Successfully' }
+    try {
+      verifyUrl = await sendVerificationEmail(payload.email, payload.name, email_verify_token)
+      emailSent = true
+      console.log('Email Verify:', verifyUrl)
+    } catch (error) {
+      console.warn('Verification email failed (registration still saved):', error)
+    }
+
+    return {
+      message: emailSent
+        ? 'Register Successfully. Please check your inbox and spam folder for the verification email.'
+        : 'Register Successfully. Email could not be sent — use the verification link below.',
+      emailSent,
+      verifyUrl: process.argv.includes('development') ? verifyUrl : undefined
+    }
   }
   //!------------------------------------------------------------------------------------------
   async logout(refresh_token: string) {

@@ -2,6 +2,8 @@ import 'dart:convert';
 import 'package:http/http.dart' as http;
 import '../models/login_request.dart';
 import '../models/login_response.dart';
+import '../models/register_request.dart';
+import '../models/register_response.dart';
 import '../utils/api_constants.dart';
 
 enum AuthStatus {
@@ -31,18 +33,76 @@ class AuthService {
           ? jsonDecode(response.body) as Map<String, dynamic>
           : {};
 
+      if (response.statusCode >= 400) {
+        return LoginResponse.error(
+          _extractErrorMessage(data),
+          response.statusCode,
+        );
+      }
+
       return LoginResponse.fromJson(data, response.statusCode);
     } on http.ClientException catch (e) {
-      return LoginResponse.error(
-        'Lỗi kết nối: ${e.message}',
-        0,
-      );
+      return LoginResponse.error('Lỗi kết nối: ${e.message}', 0);
     } catch (e) {
       return LoginResponse.error(
         'Không thể kết nối đến server. Vui lòng kiểm tra kết nối mạng.',
         0,
       );
     }
+  }
+
+  Future<RegisterResponse> register(RegisterRequest request) async {
+    try {
+      final response = await http
+          .post(
+            Uri.parse(
+              '${ApiConstants.baseUrl}${ApiConstants.registerEndpoint}',
+            ),
+            headers: {'Content-Type': 'application/json'},
+            body: jsonEncode(request.toJson()),
+          )
+          .timeout(_timeout);
+
+      final Map<String, dynamic> data = response.body.isNotEmpty
+          ? jsonDecode(response.body) as Map<String, dynamic>
+          : {};
+
+      if (response.statusCode >= 400) {
+        return RegisterResponse.error(
+          _extractErrorMessage(data),
+          response.statusCode,
+        );
+      }
+
+      return RegisterResponse.fromJson(data, response.statusCode);
+    } on http.ClientException catch (e) {
+      return RegisterResponse.error('Lỗi kết nối: ${e.message}', 0);
+    } catch (e) {
+      return RegisterResponse.error(
+        'Không thể kết nối đến server. Vui lòng kiểm tra kết nối mạng.',
+        0,
+      );
+    }
+  }
+
+  String _extractErrorMessage(Map<String, dynamic> data) {
+    final errors = data['errors'];
+    if (errors is Map) {
+      final messages = <String>[];
+      for (final entry in errors.entries) {
+        final value = entry.value;
+        if (value is Map && value['msg'] != null) {
+          messages.add(value['msg'].toString());
+        } else if (value is String && value.isNotEmpty) {
+          messages.add(value);
+        }
+      }
+      if (messages.isNotEmpty) {
+        return messages.join('\n');
+      }
+    }
+
+    return data['message']?.toString() ?? 'Đã xảy ra lỗi. Vui lòng thử lại.';
   }
 
   AuthStatus getStatusFromCode(int statusCode) {
@@ -76,7 +136,7 @@ class AuthService {
 
     switch (status) {
       case AuthStatus.success:
-        return 'Đăng nhập thành công!';
+        return 'Thành công!';
       case AuthStatus.invalidCredentials:
         return 'Email hoặc mật khẩu không đúng';
       case AuthStatus.validationError:

@@ -4,6 +4,7 @@
   "description": "",
   "main": "index.js",
   "scripts": {
+    "predev": "powershell -ExecutionPolicy Bypass -File ./scripts/free-port.ps1",
     "dev": "npx nodemon development",
     "build": "rimraf ./dist && tsc && tsc-alias",
     "start": "node dist/index.js production",

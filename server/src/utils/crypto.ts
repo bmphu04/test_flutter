@@ -8,7 +8,8 @@ function sha256(data: string) {
 
 //! hàm nhận vào password và trả về password đã mã hoá
 export function hashPassword(password: string) {
-  return sha256(password + process.env.PASSWORD_SECRECT)
+  const secret = process.env.PASSWORD_SECRET ?? process.env.PASSWORD_SECRECT ?? ''
+  return sha256(password + secret)
 }
 
 //!! cài crypto

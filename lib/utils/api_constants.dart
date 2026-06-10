@@ -1,5 +1,13 @@
+import 'package:flutter/foundation.dart';
+
 class ApiConstants {
-  static const String baseUrl = 'http://10.0.2.2:4000';
+  static String get baseUrl {
+    if (kIsWeb) {
+      return 'http://localhost:4000';
+    }
+    return 'http://10.0.2.2:4000';
+  }
+
   static const String loginEndpoint = '/auth/login';
   static const String registerEndpoint = '/members/register';
 }
