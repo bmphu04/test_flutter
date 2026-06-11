@@ -17,16 +17,29 @@ class LoginScreen extends StatefulWidget {
 class _LoginScreenState extends State<LoginScreen> {
   late final TextEditingController _emailController;
   late final TextEditingController _passwordController;
+  late final FocusNode _emailFocusNode;
+  late final FocusNode _passwordFocusNode;
   bool _isLoading = false;
+  bool _obscurePassword = true;
 
   final AuthService _authService = AuthService();
 
   @override
   void initState() {
     super.initState();
-    _emailController = TextEditingController(text: 'student@example.com');
-    _passwordController = TextEditingController(text: 'Password@123');
+    _emailController = TextEditingController();
+    _passwordController = TextEditingController();
+    _emailFocusNode = FocusNode()..addListener(_handleFieldStateChanged);
+    _passwordFocusNode = FocusNode()..addListener(_handleFieldStateChanged);
+    _emailController.addListener(_handleFieldStateChanged);
+    _passwordController.addListener(_handleFieldStateChanged);
     _showStartupMessagesIfNeeded();
+  }
+
+  void _handleFieldStateChanged() {
+    if (mounted) {
+      setState(() {});
+    }
   }
 
   void _showStartupMessagesIfNeeded() {
@@ -73,8 +86,12 @@ class _LoginScreenState extends State<LoginScreen> {
 
   @override
   void dispose() {
+    _emailController.removeListener(_handleFieldStateChanged);
+    _passwordController.removeListener(_handleFieldStateChanged);
     _emailController.dispose();
     _passwordController.dispose();
+    _emailFocusNode.dispose();
+    _passwordFocusNode.dispose();
     super.dispose();
   }
 
@@ -165,9 +182,16 @@ class _LoginScreenState extends State<LoginScreen> {
                   const SizedBox(height: 8),
                   TextField(
                     controller: _emailController,
+                    focusNode: _emailFocusNode,
                     keyboardType: TextInputType.emailAddress,
                     decoration: InputDecoration(
-                      hintText: 'student@example.com',
+                      hintText:
+                          _emailFocusNode.hasFocus || _emailController.text.isNotEmpty
+                              ? null
+                              : 'username',
+                      hintStyle: TextStyle(
+                        color: Colors.grey.shade400,
+                      ),
                       contentPadding: const EdgeInsets.symmetric(
                         horizontal: 12,
                         vertical: 16,
@@ -193,9 +217,17 @@ class _LoginScreenState extends State<LoginScreen> {
                   const SizedBox(height: 8),
                   TextField(
                     controller: _passwordController,
-                    obscureText: true,
+                    focusNode: _passwordFocusNode,
+                    obscureText: _obscurePassword,
                     decoration: InputDecoration(
-                      hintText: '••••••••',
+                      hintText:
+                          _passwordFocusNode.hasFocus ||
+                                  _passwordController.text.isNotEmpty
+                              ? null
+                              : 'password',
+                      hintStyle: TextStyle(
+                        color: Colors.grey.shade400,
+                      ),
                       contentPadding: const EdgeInsets.symmetric(
                         horizontal: 12,
                         vertical: 16,
@@ -205,6 +237,19 @@ class _LoginScreenState extends State<LoginScreen> {
                       border: OutlineInputBorder(
                         borderRadius: BorderRadius.circular(8),
                         borderSide: BorderSide(color: Colors.purple.shade100),
+                      ),
+                      suffixIcon: IconButton(
+                        icon: Icon(
+                          _obscurePassword
+                              ? Icons.visibility_off_outlined
+                              : Icons.visibility_outlined,
+                          color: Colors.grey.shade600,
+                        ),
+                        onPressed: () {
+                          setState(() {
+                            _obscurePassword = !_obscurePassword;
+                          });
+                        },
                       ),
                     ),
                   ),

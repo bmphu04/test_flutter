@@ -16,6 +16,8 @@ class _RegisterScreenState extends State<RegisterScreen> {
   late final TextEditingController _passwordController;
   late final TextEditingController _confirmPasswordController;
   bool _isLoading = false;
+  bool _obscurePassword = true;
+  bool _obscureConfirmPassword = true;
 
   final AuthService _authService = AuthService();
 
@@ -65,6 +67,27 @@ class _RegisterScreenState extends State<RegisterScreen> {
       obscureText: obscureText,
       keyboardType: keyboardType,
       decoration: _fieldDecoration(hintText),
+    );
+  }
+
+  Widget _buildPasswordField(
+    TextEditingController controller,
+    String hintText,
+    bool obscureText,
+    VoidCallback toggleVisibility,
+  ) {
+    return TextField(
+      controller: controller,
+      obscureText: obscureText,
+      decoration: _fieldDecoration(hintText).copyWith(
+        suffixIcon: IconButton(
+          icon: Icon(
+            obscureText ? Icons.visibility_off_outlined : Icons.visibility_outlined,
+            color: Colors.grey.shade600,
+          ),
+          onPressed: toggleVisibility,
+        ),
+      ),
     );
   }
 
@@ -191,10 +214,15 @@ class _RegisterScreenState extends State<RegisterScreen> {
                     keyboardType: TextInputType.emailAddress,
                   ),
                   const SizedBox(height: 18),
-                  _buildField(
+                  _buildPasswordField(
                     _passwordController,
                     'Password',
-                    obscureText: true,
+                    _obscurePassword,
+                    () {
+                      setState(() {
+                        _obscurePassword = !_obscurePassword;
+                      });
+                    },
                   ),
                   const SizedBox(height: 6),
                   Text(
@@ -202,10 +230,15 @@ class _RegisterScreenState extends State<RegisterScreen> {
                     style: TextStyle(fontSize: 12, color: Colors.grey.shade700),
                   ),
                   const SizedBox(height: 18),
-                  _buildField(
+                  _buildPasswordField(
                     _confirmPasswordController,
                     'Confirm Password',
-                    obscureText: true,
+                    _obscureConfirmPassword,
+                    () {
+                      setState(() {
+                        _obscureConfirmPassword = !_obscureConfirmPassword;
+                      });
+                    },
                   ),
                   const SizedBox(height: 28),
                   SizedBox(
