@@ -10,4 +10,6 @@ class ApiConstants {
 
   static const String loginEndpoint = '/auth/login';
   static const String registerEndpoint = '/members/register';
+  static const String resendVerifyEndpoint = '/members/resend-email-verify-token';
+  static const String logoutEndpoint = '/members/logout';
 }

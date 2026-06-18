@@ -1,9 +1,67 @@
 import 'package:flutter/material.dart';
+import '../services/auth_service.dart';
+import 'login_screen.dart';
 
-class WelcomeScreen extends StatelessWidget {
-  final String? userEmail;
+class WelcomeScreen extends StatefulWidget {
+  final String userEmail;
+  final String accessToken;
+  final String refreshToken;
 
-  const WelcomeScreen({super.key, this.userEmail});
+  const WelcomeScreen({
+    super.key,
+    required this.userEmail,
+    required this.accessToken,
+    required this.refreshToken,
+  });
+
+  @override
+  State<WelcomeScreen> createState() => _WelcomeScreenState();
+}
+
+class _WelcomeScreenState extends State<WelcomeScreen> {
+  final AuthService _authService = AuthService();
+  bool _isLoggingOut = false;
+
+  Future<void> _logout() async {
+    setState(() {
+      _isLoggingOut = true;
+    });
+
+    final response = await _authService.logout(
+      accessToken: widget.accessToken,
+      refreshToken: widget.refreshToken,
+    );
+
+    if (!mounted) return;
+
+    final status = _authService.getStatusFromCode(response.statusCode ?? 0);
+    final message = _authService.getErrorMessage(status, response.message);
+
+    if (response.success) {
+      Navigator.of(context).pushAndRemoveUntil(
+        MaterialPageRoute(builder: (context) => const LoginScreen()),
+        (route) => false,
+      );
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(message),
+          backgroundColor: Colors.green.shade700,
+        ),
+      );
+      return;
+    }
+
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(message),
+        backgroundColor: Colors.red.shade700,
+      ),
+    );
+
+    setState(() {
+      _isLoggingOut = false;
+    });
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -16,7 +74,6 @@ class WelcomeScreen extends StatelessWidget {
             child: Column(
               mainAxisAlignment: MainAxisAlignment.center,
               children: [
-                // App icon
                 Container(
                   width: 90,
                   height: 90,
@@ -42,8 +99,6 @@ class WelcomeScreen extends StatelessWidget {
                   ),
                 ),
                 const SizedBox(height: 32),
-
-                // Welcome text
                 const Text(
                   'Chào mừng bạn!',
                   style: TextStyle(
@@ -53,29 +108,23 @@ class WelcomeScreen extends StatelessWidget {
                   ),
                 ),
                 const SizedBox(height: 10),
-
-                if (userEmail != null && userEmail!.isNotEmpty) ...[
-                  Text(
-                    userEmail!,
-                    style: TextStyle(
-                      fontSize: 16,
-                      color: Colors.grey.shade600,
-                      fontWeight: FontWeight.w400,
-                    ),
+                Text(
+                  widget.userEmail,
+                  style: TextStyle(
+                    fontSize: 16,
+                    color: Colors.grey.shade600,
+                    fontWeight: FontWeight.w400,
                   ),
-                  const SizedBox(height: 6),
-                  Text(
-                    'Bạn đã đăng nhập thành công',
-                    style: TextStyle(
-                      fontSize: 14,
-                      color: Colors.grey.shade500,
-                    ),
+                ),
+                const SizedBox(height: 6),
+                Text(
+                  'Bạn đã đăng nhập thành công',
+                  style: TextStyle(
+                    fontSize: 14,
+                    color: Colors.grey.shade500,
                   ),
-                ],
-
+                ),
                 const SizedBox(height: 40),
-
-                // Feature cards
                 _buildFeatureCard(
                   icon: Icons.person_add_outlined,
                   title: 'Đăng ký hiến máu',
@@ -103,21 +152,28 @@ class WelcomeScreen extends StatelessWidget {
                   subtitle: 'Quản lý thông tin sức khỏe cá nhân',
                   color: const Color(0xFFFF7043),
                 ),
-
                 const SizedBox(height: 36),
-
-                // Logout button
                 SizedBox(
                   width: double.infinity,
                   height: 48,
                   child: OutlinedButton.icon(
-                    onPressed: () {
-                      Navigator.of(context).popUntil((route) => route.isFirst);
-                    },
-                    icon: const Icon(Icons.logout, size: 20),
-                    label: const Text(
-                      'Đăng xuất',
-                      style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600),
+                    onPressed: _isLoggingOut ? null : _logout,
+                    icon: _isLoggingOut
+                        ? SizedBox(
+                            width: 18,
+                            height: 18,
+                            child: CircularProgressIndicator(
+                              strokeWidth: 2,
+                              color: Colors.red.shade600,
+                            ),
+                          )
+                        : const Icon(Icons.logout, size: 20),
+                    label: Text(
+                      _isLoggingOut ? 'Đang đăng xuất...' : 'Đăng xuất',
+                      style: const TextStyle(
+                        fontSize: 15,
+                        fontWeight: FontWeight.w600,
+                      ),
                     ),
                     style: OutlinedButton.styleFrom(
                       foregroundColor: Colors.red.shade600,

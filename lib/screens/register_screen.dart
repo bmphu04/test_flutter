@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import '../models/register_request.dart';
 import '../services/auth_service.dart';
-import 'welcome_screen.dart';
+import 'login_screen.dart';
 
 class RegisterScreen extends StatefulWidget {
   const RegisterScreen({super.key});
@@ -19,8 +19,8 @@ class _RegisterScreenState extends State<RegisterScreen> {
   final _confirmPasswordController = TextEditingController();
 
   bool _isLoading = false;
-  String? _backendEmailError;
-  String? _backendGeneralError;
+  bool _obscurePassword = true;
+  bool _obscureConfirmPassword = true;
 
   final AuthService _authService = AuthService();
 
@@ -33,47 +33,105 @@ class _RegisterScreenState extends State<RegisterScreen> {
     super.dispose();
   }
 
+  InputDecoration _fieldDecoration(String hintText, {Widget? suffixIcon}) {
+    return InputDecoration(
+      hintText: hintText,
+      filled: true,
+      fillColor: Colors.white,
+      contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 16),
+      enabledBorder: OutlineInputBorder(
+        borderRadius: BorderRadius.circular(10),
+        borderSide: BorderSide(color: Colors.grey.shade400, width: 1.2),
+      ),
+      focusedBorder: OutlineInputBorder(
+        borderRadius: BorderRadius.circular(10),
+        borderSide: const BorderSide(color: Color(0xFF6F5AAE), width: 1.5),
+      ),
+      errorBorder: OutlineInputBorder(
+        borderRadius: BorderRadius.circular(10),
+        borderSide: BorderSide(color: Colors.red.shade400, width: 1.2),
+      ),
+      focusedErrorBorder: OutlineInputBorder(
+        borderRadius: BorderRadius.circular(10),
+        borderSide: BorderSide(color: Colors.red.shade600, width: 1.5),
+      ),
+      suffixIcon: suffixIcon,
+    );
+  }
+
+  Widget _buildField(
+    TextEditingController controller,
+    String hintText, {
+    TextInputType keyboardType = TextInputType.text,
+    TextInputAction textInputAction = TextInputAction.next,
+    bool obscureText = false,
+    Widget? suffixIcon,
+    String? Function(String?)? validator,
+    VoidCallback? onFieldSubmitted,
+  }) {
+    return TextFormField(
+      controller: controller,
+      keyboardType: keyboardType,
+      textInputAction: textInputAction,
+      obscureText: obscureText,
+      autovalidateMode: AutovalidateMode.onUserInteraction,
+      decoration: _fieldDecoration(hintText, suffixIcon: suffixIcon),
+      validator: validator,
+      onFieldSubmitted: (_) => onFieldSubmitted?.call(),
+    );
+  }
+
+  String? _validateFullName(String? value) {
+    if (value == null || value.trim().isEmpty) {
+      return 'Vui lòng nhập họ tên';
+    }
+    if (value.trim().length < 2) {
+      return 'Họ tên phải có ít nhất 2 ký tự';
+    }
+    return null;
+  }
+
   String? _validateEmail(String? value) {
     if (value == null || value.trim().isEmpty) {
       return 'Vui lòng nhập email';
     }
-    final emailRegex = RegExp(r'^[\w\.-]+@([\w-]+\.)+[\w-]{2,4}$');
+    final emailRegex = RegExp(r'^[\w\.-]+@([\w-]+\.)+[\w-]{2,}$');
     if (!emailRegex.hasMatch(value.trim())) {
       return 'Email không hợp lệ';
-    }
-    if (_backendEmailError != null) {
-      final error = _backendEmailError;
-      _backendEmailError = null;
-      return error;
     }
     return null;
   }
 
   String? _validatePassword(String? value) {
-    if (value == null || value.isEmpty) {
+    final password = value?.trim() ?? '';
+    if (password.isEmpty) {
       return 'Vui lòng nhập mật khẩu';
     }
-    if (value.length < 8) {
+    if (password.length < 8) {
       return 'Mật khẩu phải có ít nhất 8 ký tự';
     }
-    if (!RegExp(r'[A-Z]').hasMatch(value)) {
+    if (!RegExp(r'[A-Z]').hasMatch(password)) {
       return 'Mật khẩu phải có ít nhất 1 chữ hoa';
     }
-    if (!RegExp(r'[0-9]').hasMatch(value)) {
+    if (!RegExp(r'[a-z]').hasMatch(password)) {
+      return 'Mật khẩu phải có ít nhất 1 chữ thường';
+    }
+    if (!RegExp(r'[0-9]').hasMatch(password)) {
       return 'Mật khẩu phải có ít nhất 1 số';
     }
-    if (!RegExp(r'[!@#$%^&*(),.?":{}|<>]').hasMatch(value)) {
+    if (!RegExp(r'[^A-Za-z0-9]').hasMatch(password)) {
       return 'Mật khẩu phải có ít nhất 1 ký tự đặc biệt';
     }
     return null;
   }
 
   String? _validateConfirmPassword(String? value) {
-    if (value == null || value.isEmpty) {
+    final confirmPassword = value?.trim() ?? '';
+    if (confirmPassword.isEmpty) {
       return 'Vui lòng xác nhận mật khẩu';
     }
-    if (value != _passwordController.text) {
-      return 'Mật khẩu không khớp';
+    if (confirmPassword != _passwordController.text.trim()) {
+      return 'Mật khẩu xác nhận không khớp';
     }
     return null;
   }
@@ -91,92 +149,57 @@ class _RegisterScreenState extends State<RegisterScreen> {
   }
 
   Future<void> _register() async {
-    _backendGeneralError = null;
-    _backendEmailError = null;
-
     final isValid = _formKey.currentState?.validate() ?? false;
     if (!isValid) {
       return;
     }
 
+    final name = _fullNameController.text.trim();
+    final email = _emailController.text.trim();
+    final password = _passwordController.text.trim();
+    final confirmPassword = _confirmPasswordController.text.trim();
+
     setState(() => _isLoading = true);
 
-    try {
-      final request = RegisterRequest(
-        name: _fullNameController.text.trim(),
-        email: _emailController.text.trim(),
-        password: _passwordController.text,
-        confirmPassword: _confirmPasswordController.text,
+    final request = RegisterRequest(
+      name: name,
+      email: email,
+      password: password,
+      confirmPassword: confirmPassword,
+    );
+    final response = await _authService.register(request);
+    final status = _authService.getStatusFromCode(response.statusCode ?? 0);
+
+    if (!mounted) return;
+
+    if (response.success) {
+      final successMessage =
+          response.message ?? 'Đăng ký thành công! Tài khoản đã được xác thực.';
+      Navigator.of(context).pushAndRemoveUntil(
+        MaterialPageRoute(
+          builder: (_) => LoginScreen(successMessage: successMessage),
+        ),
+        (_) => false,
       );
-
-      final response = await _authService.register(request);
-
-      if (!mounted) return;
-
-      if (response.success) {
-        final email = _emailController.text.trim();
-
-        if (response.verifyUrl != null) {
-          await showDialog<void>(
-            context: context,
-            barrierDismissible: false,
-            builder: (ctx) => AlertDialog(
-              title: Row(
-                children: [
-                  Icon(Icons.check_circle, color: Colors.green.shade600, size: 26),
-                  const SizedBox(width: 10),
-                  const Text('Đăng ký thành công'),
-                ],
-              ),
-              content: SelectableText(
-                'Tài khoản đã được tạo cho: $email\n\n'
-                'Vui lòng kiểm tra email để xác nhận.\n'
-                'Nếu chưa thấy, kiểm tra thư mục Spam.',
-              ),
-              actions: [
-                TextButton(
-                  onPressed: () => Navigator.of(ctx).pop(),
-                  child: const Text('OK'),
-                ),
-              ],
-            ),
-          );
-        }
-
-        if (!mounted) return;
-        Navigator.of(context).pushReplacement(
-          MaterialPageRoute(
-            builder: (context) => WelcomeScreen(userEmail: email),
-          ),
-        );
-        return;
-      }
-
-      final status = _authService.getStatusFromCode(response.statusCode ?? 0);
-
-      if (response.statusCode == 422) {
-        final message = response.message ?? '';
-        if (message.toLowerCase().contains('email')) {
-          setState(() {
-            _backendEmailError = message;
-          });
-          _formKey.currentState?.validate();
-          return;
-        }
-      }
-
-      _showMessage(
-        response.message ?? _authService.getErrorMessage(status, response.message),
-        isError: true,
-      );
-
-      setState(() => _isLoading = false);
-    } catch (e) {
-      if (mounted) {
-        _showMessage('Đã xảy ra lỗi. Vui lòng thử lại.', isError: true);
-        setState(() => _isLoading = false);
-      }
+      return;
     }
+
+    final message = _authService.getErrorMessage(status, response.message);
+    _showMessage(message, isError: true);
+
+    if (mounted) {
+      setState(() => _isLoading = false);
+    }
+  }
+
+  Widget _passwordSuffix(bool obscure, VoidCallback toggle) {
+    return IconButton(
+      icon: Icon(
+        obscure ? Icons.visibility_off_outlined : Icons.visibility_outlined,
+        color: Colors.grey.shade600,
+      ),
+      onPressed: toggle,
+    );
   }
 
   @override
@@ -223,107 +246,32 @@ class _RegisterScreenState extends State<RegisterScreen> {
                       ),
                     ),
                     const SizedBox(height: 26),
-
-                    // Full Name field
-                    TextFormField(
-                      controller: _fullNameController,
-                      keyboardType: TextInputType.name,
-                      textInputAction: TextInputAction.next,
-                      decoration: InputDecoration(
-                        hintText: 'Full name',
-                        filled: true,
-                        fillColor: Colors.white,
-                        contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 16),
-                        enabledBorder: OutlineInputBorder(
-                          borderRadius: BorderRadius.circular(10),
-                          borderSide: BorderSide(color: Colors.grey.shade400, width: 1.2),
-                        ),
-                        focusedBorder: OutlineInputBorder(
-                          borderRadius: BorderRadius.circular(10),
-                          borderSide: const BorderSide(color: Color(0xFF6F5AAE), width: 1.5),
-                        ),
-                        errorBorder: OutlineInputBorder(
-                          borderRadius: BorderRadius.circular(10),
-                          borderSide: BorderSide(color: Colors.red.shade400, width: 1.2),
-                        ),
-                        focusedErrorBorder: OutlineInputBorder(
-                          borderRadius: BorderRadius.circular(10),
-                          borderSide: BorderSide(color: Colors.red.shade600, width: 1.5),
-                        ),
-                      ),
-                      validator: (value) {
-                        if (value == null || value.trim().isEmpty) {
-                          return 'Vui lòng nhập họ tên';
-                        }
-                        if (value.trim().length < 2) {
-                          return 'Họ tên phải có ít nhất 2 ký tự';
-                        }
-                        return null;
-                      },
+                    _buildField(
+                      _fullNameController,
+                      'Full name',
+                      validator: _validateFullName,
                     ),
                     const SizedBox(height: 18),
-
-                    // Email field
-                    TextFormField(
-                      controller: _emailController,
+                    _buildField(
+                      _emailController,
+                      'Email',
                       keyboardType: TextInputType.emailAddress,
-                      textInputAction: TextInputAction.next,
-                      autovalidateMode: AutovalidateMode.onUserInteraction,
-                      decoration: InputDecoration(
-                        hintText: 'Email',
-                        filled: true,
-                        fillColor: Colors.white,
-                        contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 16),
-                        enabledBorder: OutlineInputBorder(
-                          borderRadius: BorderRadius.circular(10),
-                          borderSide: BorderSide(color: Colors.grey.shade400, width: 1.2),
-                        ),
-                        focusedBorder: OutlineInputBorder(
-                          borderRadius: BorderRadius.circular(10),
-                          borderSide: const BorderSide(color: Color(0xFF6F5AAE), width: 1.5),
-                        ),
-                        errorBorder: OutlineInputBorder(
-                          borderRadius: BorderRadius.circular(10),
-                          borderSide: BorderSide(color: Colors.red.shade400, width: 1.2),
-                        ),
-                        focusedErrorBorder: OutlineInputBorder(
-                          borderRadius: BorderRadius.circular(10),
-                          borderSide: BorderSide(color: Colors.red.shade600, width: 1.5),
-                        ),
-                      ),
                       validator: _validateEmail,
                     ),
                     const SizedBox(height: 18),
-
-                    // Password field
-                    TextFormField(
-                      controller: _passwordController,
-                      obscureText: true,
-                      textInputAction: TextInputAction.next,
-                      autovalidateMode: AutovalidateMode.onUserInteraction,
-                      decoration: InputDecoration(
-                        hintText: 'Password',
-                        filled: true,
-                        fillColor: Colors.white,
-                        contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 16),
-                        enabledBorder: OutlineInputBorder(
-                          borderRadius: BorderRadius.circular(10),
-                          borderSide: BorderSide(color: Colors.grey.shade400, width: 1.2),
-                        ),
-                        focusedBorder: OutlineInputBorder(
-                          borderRadius: BorderRadius.circular(10),
-                          borderSide: const BorderSide(color: Color(0xFF6F5AAE), width: 1.5),
-                        ),
-                        errorBorder: OutlineInputBorder(
-                          borderRadius: BorderRadius.circular(10),
-                          borderSide: BorderSide(color: Colors.red.shade400, width: 1.2),
-                        ),
-                        focusedErrorBorder: OutlineInputBorder(
-                          borderRadius: BorderRadius.circular(10),
-                          borderSide: BorderSide(color: Colors.red.shade600, width: 1.5),
-                        ),
-                      ),
+                    _buildField(
+                      _passwordController,
+                      'Password',
+                      obscureText: _obscurePassword,
                       validator: _validatePassword,
+                      suffixIcon: _passwordSuffix(
+                        _obscurePassword,
+                        () {
+                          setState(() {
+                            _obscurePassword = !_obscurePassword;
+                          });
+                        },
+                      ),
                     ),
                     const SizedBox(height: 6),
                     Text(
@@ -331,37 +279,21 @@ class _RegisterScreenState extends State<RegisterScreen> {
                       style: TextStyle(fontSize: 12, color: Colors.grey.shade700),
                     ),
                     const SizedBox(height: 18),
-
-                    // Confirm Password field
-                    TextFormField(
-                      controller: _confirmPasswordController,
-                      obscureText: true,
+                    _buildField(
+                      _confirmPasswordController,
+                      'Confirm Password',
+                      obscureText: _obscureConfirmPassword,
                       textInputAction: TextInputAction.done,
-                      autovalidateMode: AutovalidateMode.onUserInteraction,
-                      decoration: InputDecoration(
-                        hintText: 'Confirm Password',
-                        filled: true,
-                        fillColor: Colors.white,
-                        contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 16),
-                        enabledBorder: OutlineInputBorder(
-                          borderRadius: BorderRadius.circular(10),
-                          borderSide: BorderSide(color: Colors.grey.shade400, width: 1.2),
-                        ),
-                        focusedBorder: OutlineInputBorder(
-                          borderRadius: BorderRadius.circular(10),
-                          borderSide: const BorderSide(color: Color(0xFF6F5AAE), width: 1.5),
-                        ),
-                        errorBorder: OutlineInputBorder(
-                          borderRadius: BorderRadius.circular(10),
-                          borderSide: BorderSide(color: Colors.red.shade400, width: 1.2),
-                        ),
-                        focusedErrorBorder: OutlineInputBorder(
-                          borderRadius: BorderRadius.circular(10),
-                          borderSide: BorderSide(color: Colors.red.shade600, width: 1.5),
-                        ),
-                      ),
                       validator: _validateConfirmPassword,
-                      onFieldSubmitted: (_) => _register(),
+                      suffixIcon: _passwordSuffix(
+                        _obscureConfirmPassword,
+                        () {
+                          setState(() {
+                            _obscureConfirmPassword = !_obscureConfirmPassword;
+                          });
+                        },
+                      ),
+                      onFieldSubmitted: _register,
                     ),
                     const SizedBox(height: 28),
                     SizedBox(
@@ -371,7 +303,8 @@ class _RegisterScreenState extends State<RegisterScreen> {
                         style: ElevatedButton.styleFrom(
                           backgroundColor: const Color(0xFF6F5AAE),
                           foregroundColor: Colors.white,
-                          disabledBackgroundColor: const Color(0xFF6F5AAE).withOpacity(0.5),
+                          disabledBackgroundColor:
+                              const Color(0xFF6F5AAE).withOpacity(0.5),
                           elevation: 4,
                           shadowColor: Colors.black26,
                           shape: RoundedRectangleBorder(
